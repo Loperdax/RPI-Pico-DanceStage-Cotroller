@@ -1,4 +1,4 @@
-import json
+import struct
 from PIL import Image
 import numpy as np
 
@@ -77,17 +77,35 @@ def convert_gifs_to_frames(gif_paths, repeats, output_path, speeds=1.0, fps=30, 
         for _ in range(repeat):
             all_frames.extend(slowed_frames)
 
-    data = {
-        "fps": fps,
-        "frames": all_frames
-    }
-    with open(output_path, 'w') as f:
-        json.dump(data, f)
+    # Write binary format
+    # Header: 1 byte (fps) + 4 bytes (frame count) = 5 bytes
+    # Each frame: 1080 pixels * 3 bytes (RGB) = 3240 bytes
+    total_pixels = 1080  # channels * palettes_per_channel * palette_size^2
+    
+    with open(output_path, 'wb') as f:
+        # Write header: fps (1 byte) + frame_count (4 bytes, little-endian)
+        frame_count = len(all_frames)
+        f.write(struct.pack('<BI', fps, frame_count))
+        
+        # Write frame data
+        for frame in all_frames:
+            for pixel in frame:
+                if pixel is None:
+                    # Write black if pixel is None
+                    f.write(struct.pack('BBB', 0, 0, 0))
+                else:
+                    r, g, b = pixel
+                    f.write(struct.pack('BBB', r, g, b))
+    
+    print(f"Binary file written: {output_path}")
+    print(f"  FPS: {fps}")
+    print(f"  Frames: {frame_count}")
+    print(f"  File size: {5 + frame_count * total_pixels * 3} bytes ({5 + frame_count * total_pixels * 3 / 1024 / 1024:.2f} MB)")
 
 # Example usage
 convert_gifs_to_frames(
     gif_paths = ['1.gif', '2.gif'], 
-    repeats = [5, 5], 
-    speeds = [0.4, 0.5],
+    repeats = [10, 10], 
+    speeds = [1, 1],
     output_path = 'show1.ledframes'
     )
